@@ -720,7 +720,16 @@ window.CanvasCalendar = {
                 //var statusDiv = document.getElementById("turno-status"); // Nuevo div creado en HTML
 
                 displayDiv.innerText = textoTurno[turnoVisual];
-                document.getElementById("titulo").innerText = "Qadrant " + ultimoAnyo;
+                document.getElementById("titulo").innerText = "Qadrant " + (ultimoAnyo - 1);
+
+                var provisionalAlert = document.getElementById("provisional-alert");
+                if (provisionalAlert) {
+                        if (thisYear === ultimoAnyo) {
+                                provisionalAlert.classList.remove("d-none");
+                        } else {
+                                provisionalAlert.classList.add("d-none");
+                        }
+                }
 
                 // Lógica visual de "Turno Ajeno"
                 if (turnoVisual !== turnoDefecto) {
