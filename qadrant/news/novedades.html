@@ -137,7 +137,7 @@
             <div class="d-flex align-items-start">
                 <i class="bi bi-cloud-arrow-down-fill text-warning fs-3 me-3 mt-1"></i>
                 <div>
-                    <h6 class="fw-bold mb-1 text-dark">¡Nueva actualización 2.0.26.5 disponible!</h6>
+                    <h6 class="fw-bold mb-1 text-dark">¡Nueva actualización 2.0.27.0 disponible!</h6>
                     <p class="mb-2 small text-secondary">
                         Aún tienes instalada una versión anterior. Abre <strong>Google Play</strong> y actualiza <strong>Qadrant</strong> para disfrutar de las novedades que se detallan a continuación.
                     </p>
@@ -153,14 +153,43 @@
 
         <div class="accordion" id="accordionHistory">
 
-            <!-- Versión 2.0.26.5 (NUEVA) -->
+            <!-- Versión 2.0.27.0 (NUEVA) -->
             <div class="accordion-item latest-version">
                 <h2 class="accordion-header">
-                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#v2026_5" aria-expanded="true">
-                        <span id="badgeLatest" class="badge bg-success me-2">Nuevo</span> 2.0.26.5
+                    <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#v2027_0" aria-expanded="true">
+                        <span id="badgeLatest" class="badge bg-success me-2">Nuevo</span> 2.0.27.0
                     </button>
                 </h2>
-                <div id="v2026_5" class="accordion-collapse collapse show" data-bs-parent="#accordionHistory">
+                <div id="v2027_0" class="accordion-collapse collapse show" data-bs-parent="#accordionHistory">
+                    <div class="accordion-body">
+                        <p><strong><i class="bi bi-calendar-check text-success me-1"></i> Calendario definitivo 2027 y avance 2028:</strong></p>
+                        <ul>
+                            <li><strong>Cuadrante completo de 2027:</strong> Actualizados los 12 meses incorporando todos los turnos cero ("O") sueltos definitivos.</li>
+                            <li><strong>Avance completo de 2028 (provisional):</strong> El calendario llega ahora hasta diciembre de 2028 (pendiente de fijar turnos "O" sueltos).</li>
+                            <li><strong>Festivos actualizados:</strong> Reflejados los festivos nacionales y autonómicos de Canarias para 2027 y 2028.</li>
+                        </ul>
+
+                        <p class="mt-3"><strong><i class="bi bi-exclamation-triangle text-warning me-1"></i> Aviso de año provisional integrado:</strong></p>
+                        <ul>
+                            <li>Sustituida la notificación emergente y vibración al entrar en 2028 por una advertencia fija en la cabecera con los colores de la app.</li>
+                        </ul>
+
+                        <div class="mt-3 pt-3 border-top">
+                            <p class="mb-1 text-muted"><small>⚙️ <strong>Correcciones:</strong> Mejoras de estabilidad en el widget y en el resaltado de festivos en el cambio de año entre diciembre y enero.</small></p>
+                            <p class="mb-0 text-muted"><small>📅 <strong>Recordatorio:</strong> La jornada oficial es siempre la establecida en el calendario firmado por RE y RS.</small></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Versión 2.0.26.5 -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#v2026_5" aria-expanded="false">
+                        2.0.26.5
+                    </button>
+                </h2>
+                <div id="v2026_5" class="accordion-collapse collapse" data-bs-parent="#accordionHistory">
                     <div class="accordion-body">
                         <p><strong><i class="bi bi-file-earmark-excel text-success me-1"></i> Cómputo y exportación de vacaciones a Excel (.xlsx):</strong></p>
                         <ul>
@@ -391,8 +420,8 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         (function () {
-            var LATEST_VERSION_CODE = 66;
-            var LATEST_VERSION_NAME = "2.0.26.5";
+            var LATEST_VERSION_CODE = 68;
+            var LATEST_VERSION_NAME = "2.0.27.0";
             var params = new URLSearchParams(window.location.search);
             var vc = parseInt(params.get("vc") || "0", 10);
             var v = params.get("v") || "";
