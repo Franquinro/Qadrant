@@ -2,152 +2,220 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <title>Qadrant</title>
-    <meta name="description" content="Cuadrante Generación Canarias">
-    <meta name="theme-color" content="#f8f9fa">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Qadrant — Cuadrante Generación Canarias</title>
+    <meta name="description" content="Cuadrante de turnos Generación Canarias con vista mensual, comparador A-F y modo sin conexión.">
 
-    <!-- Fuentes -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- PWA y iOS -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Qadrant">
+    <meta id="metaThemeColor" name="theme-color" content="#f3f4f7">
 
-    <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    
-    <!-- Estilos Propios -->
-    <link rel="stylesheet" type="text/css" href="page.css" />
+    <!-- Aplicar tema guardado/sistema antes del primer pintado para evitar parpadeo -->
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('qadrant_theme');
+                var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var theme = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', theme);
+                var meta = document.getElementById('metaThemeColor');
+                if (meta) meta.setAttribute('content', theme === 'dark' ? '#16141a' : '#f3f4f7');
+            } catch (e) {}
+        })();
+    </script>
 
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script type="text/javascript" src="hammer.js"></script>
-    <!-- Tu lógica JS (asegúrate de tener el calendar.js actualizado con la versión anterior) -->
+    <!-- Estilos propios ligeros sin CDNs -->
+    <link rel="stylesheet" type="text/css" href="page.css">
+
+    <!-- Scripts locales (100% offline) -->
+    <script type="text/javascript" src="hammer.js" defer></script>
     <script type="text/javascript" src="calendar.js" defer></script>
 </head>
 <body>
-    <div class="container py-3 main-container">
-        <div class="row justify-content-center">
-            <div class="col-12 col-lg-8 col-xl-6">
-                
-                <!-- ================= CABECERA ================= -->
-                <header class="text-center mb-2">
-                    <!-- Título de la App -->
-                    <h1 id="titulo" class="h6 text-muted text-uppercase mb-1" style="letter-spacing: 2px;">Qadrant</h1>
-                    
-                    <!-- VISUALIZADOR DE TURNO (LO QUE VEO) -->
-                    <!-- Diseño grande e impactante -->
-                    <div id="turno-display" class="display-3 fw-bold text-danger text-uppercase lh-1 mb-1" style="
-    font-size: 1.3em;
-">
-                        Turno A
-                    </div>
-                    
-                    
+    <div class="app-shell">
+        <div class="app-column">
 
-                    <!-- CONTROLES DE FECHA (Mes y Año Interactivos) -->
-                    <div class="d-flex justify-content-center align-items-center gap-1 date-controls mb-2">
-                        <!-- Botón Anterior -->
-                        <button class="btn btn-outline-secondary btn-sm rounded-circle" style="width: 32px; height: 32px;" onclick="mesMenos()">&lt;</button>
-                        
-                        <!-- Selectores disfrazados de texto grande -->
-                        <div class="d-flex align-items-baseline px-2">
-                            <select id="monthSelect" class="form-select-title text-dark">
-                                <option value="1">Enero</option>
-                                <option value="2">Febrero</option>
-                                <option value="3">Marzo</option>
-                                <option value="4">Abril</option>
-                                <option value="5">Mayo</option>
-                                <option value="6">Junio</option>
-                                <option value="7">Julio</option>
-                                <option value="8">Agosto</option>
-                                <option value="9">Septiembre</option>
-                                <option value="10">Octubre</option>
-                                <option value="11">Noviembre</option>
-                                <option value="12">Diciembre</option>
-                            </select>
-                            <select id="yearSelect" class="form-select-title text-secondary" style="font-size: 1.5rem; font-weight: 400;">
-                                <!-- Se llena dinámicamente con JS -->
-                            </select>
-                        </div>
-
-                        <!-- Botón Siguiente -->
-                        <button class="btn btn-outline-secondary btn-sm rounded-circle" style="width: 32px; height: 32px;" onclick="mesMas()">&gt;</button>
+            <!-- ================= BARRA SUPERIOR ================= -->
+            <header class="app-header">
+                <div class="app-topbar">
+                    <div class="brand-wrap">
+                        <span class="brand-dot" aria-hidden="true"></span>
+                        <h1 id="titulo" class="brand-title">Qadrant 2027</h1>
                     </div>
 
-                    <!-- Aviso año provisional -->
-                    <div id="provisional-alert" class="provisional-pill d-none" role="status">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                            <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
-                        </svg>
-                        <span>Provisional: turnos 'O' sueltos sin fijar</span>
-                    </div>
-                </header>
+                    <div class="topbar-actions">
+                        <button type="button" id="btnToday" class="action-btn" title="Ir al mes actual y mi turno (H)">
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M3.5 0a.5.5 0 0 1 .5.5V1h8V.5a.5.5 0 0 1 1 0V1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2h1V.5a.5.5 0 0 1 .5-.5zM1 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4H1z"/>
+                                <circle cx="8" cy="9.5" r="2.1"/>
+                            </svg>
+                            <span>Hoy</span>
+                        </button>
 
-                <!-- ================= CALENDARIO ================= -->
-                <div id="calendar-container" class="card border-0 shadow-sm mb-4">
-                    <!-- Cabecera de días de la semana -->
-                    <div class="weekdays-grid bg-light border-bottom">
-                        <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
-                    </div>
-                    <!-- Rejilla de días -->
-                    <div id="calendar-grid" class="days-grid">
-                        <!-- Se llena con JS -->
+                        <button type="button" id="btnCompare" class="action-btn" aria-pressed="false" title="Comparar todos los turnos A-F (C)">
+                            <svg id="iconCompare" width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M0 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V2zm0 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V7zm0 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1v-2z"/>
+                            </svg>
+                            <span id="btnCompareLabel">Comparar</span>
+                        </button>
+
+                        <button type="button" id="btnTheme" class="action-btn action-btn-icon" aria-label="Cambiar entre tema claro y oscuro" title="Cambiar tema claro/oscuro">
+                            <!-- Icono Luna (visible en tema claro) -->
+                            <svg id="iconThemeDark" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M6 .278a.768.768 0 0 1 .08.858 7.208 7.208 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277.527 0 1.04-.055 1.533-.16a.787.787 0 0 1 .81.316.733.733 0 0 1-.031.893A8.349 8.349 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.752.752 0 0 1 6 .278z"/>
+                            </svg>
+                            <!-- Icono Sol (visible en tema oscuro) -->
+                            <svg id="iconThemeLight" class="is-hidden" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0zm0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13zm8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5zM3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8zm10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0zm-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0zm9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707zM4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708z"/>
+                            </svg>
+                        </button>
                     </div>
                 </div>
 
-                <!-- ================= PIE / CONFIGURACIÓN ================= -->
-                <footer class="p-3 bg-white rounded border shadow-sm">
-                    <!-- Título de sección pequeño -->
-                    <div class="mb-2 text-muted text-uppercase fw-bold" style="font-size: 0.7rem; letter-spacing: 1px;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="currentColor" class="bi bi-gear-fill me-1" viewBox="0 0 16 16">
-                            <path d="M9.405 1.05c-.413-1.4-2.397-1.4-2.81 0l-.1.34a1.464 1.464 0 0 1-2.105.872l-.31-.17c-1.283-.698-2.686.705-1.987 1.987l.169.311c.446.82.023 1.841-.872 2.105l-.34.1c-1.4.413-1.4 2.397 0 2.81l.34.1a1.464 1.464 0 0 1 .872 2.105l-.17.31c-.698 1.283.705 2.686 1.987 1.987l.311-.169a1.464 1.464 0 0 1 2.105.872l.1.34c.413 1.4 2.397 1.4 2.81 0l.1-.34a1.464 1.464 0 0 1 2.105-.872l.31.17c1.283.698 2.686-.705 1.987-1.987l-.169-.311a1.464 1.464 0 0 1 .872-2.105l.34-.1c1.4-.413 1.4-2.397 0-2.81l-.34-.1a1.464 1.464 0 0 1-.872-2.105l.17-.31c.698-1.283-.705-2.686-1.987-1.987l-.311.169a1.464 1.464 0 0 1-2.105-.872l-.1-.34zM8 10.93a2.929 2.929 0 1 1 0-5.86 2.929 2.929 0 0 1 0 5.858z"/>
+                <!-- SELECTOR RÁPIDO DE TURNO VISUAL (A-F) -->
+                <div id="shiftSwitcherWrap" class="shift-switcher-wrap">
+                    <div class="shift-switcher-header">
+                        <span id="turno-display" class="turno-active-title">Turno A</span>
+                        <div id="tempShiftBanner" class="temp-shift-banner is-hidden" role="status">
+                            <span id="tempShiftText">Vista temporal</span>
+                            <button type="button" id="btnReturnMyShift" class="temp-shift-btn">Mi turno</button>
+                        </div>
+                    </div>
+
+                    <div id="shiftSwitcher" class="shift-switcher" role="tablist" aria-label="Seleccionar turno visible">
+                        <button type="button" class="shift-pill" data-turno="0" aria-label="Ver Turno A">A</button>
+                        <button type="button" class="shift-pill" data-turno="1" aria-label="Ver Turno B">B</button>
+                        <button type="button" class="shift-pill" data-turno="2" aria-label="Ver Turno C">C</button>
+                        <button type="button" class="shift-pill" data-turno="3" aria-label="Ver Turno D">D</button>
+                        <button type="button" class="shift-pill" data-turno="4" aria-label="Ver Turno E">E</button>
+                        <button type="button" class="shift-pill" data-turno="5" aria-label="Ver Turno F">F</button>
+                    </div>
+                </div>
+
+                <!-- CONTROLES DE MES Y AÑO -->
+                <div class="date-controls">
+                    <button type="button" class="nav-circle-btn" onclick="mesMenos()" aria-label="Mes anterior">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10 3L5 8l5 5"/>
                         </svg>
-                        Configuración Personal
+                    </button>
+
+                    <div class="date-selects">
+                        <select id="monthSelect" class="form-select-title" aria-label="Seleccionar mes">
+                            <option value="1">Enero</option>
+                            <option value="2">Febrero</option>
+                            <option value="3">Marzo</option>
+                            <option value="4">Abril</option>
+                            <option value="5">Mayo</option>
+                            <option value="6">Junio</option>
+                            <option value="7">Julio</option>
+                            <option value="8">Agosto</option>
+                            <option value="9">Septiembre</option>
+                            <option value="10">Octubre</option>
+                            <option value="11">Noviembre</option>
+                            <option value="12">Diciembre</option>
+                        </select>
+                        <select id="yearSelect" class="form-select-title form-select-year" aria-label="Seleccionar año">
+                            <!-- Se llena dinámicamente con JS -->
+                        </select>
                     </div>
 
-                    <div class="row align-items-center g-2">
-                        <!-- Etiqueta -->
-                        <div class="col-auto">
-                            <label for="turnoDef" class="form-label mb-0 text-dark fw-bold" style="font-size: 0.9rem;">
-                                Mi Turno
-                            </label>
-                            <div class="text-muted" style="font-size: 0.7rem;">(Por defecto)</div>
-                        </div>
-                        
-                        <!-- Selector de Turno Defecto -->
-                        <div class="col">
-                            <select id="turnoDef" class="form-select">
-                                <option value="0">Turno A</option>
-                                <option value="1">Turno B</option>
-                                <option value="2">Turno C</option>
-                                <option value="3">Turno D</option>
-                                <option value="4">Turno E</option>
-                                <option value="5">Turno F</option>
-                            </select>
-                        </div>
+                    <button type="button" class="nav-circle-btn" onclick="mesMas()" aria-label="Mes siguiente">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 3l5 5-5 5"/>
+                        </svg>
+                    </button>
+                </div>
 
-                        <!-- Botón Candado -->
-                        <div class="col-auto border-start ps-3">
-                            <input type="checkbox" class="btn-check" id="lockToggle" autocomplete="off">
-                            <label class="btn btn-outline-secondary" for="lockToggle" title="Bloquear vista">
-                                <!-- Icono Abierto -->
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-unlock-fill" viewBox="0 0 16 16" id="iconUnlock">
-                                    <path d="M11 1a2 2 0 0 0-2 2v4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h5V3a3 3 0 0 1 6 0v4a.5.5 0 0 1-1 0V3a2 2 0 0 0-2-2z"/>
-                                </svg>
-                                <!-- Icono Cerrado -->
-                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-lock-fill" viewBox="0 0 16 16" id="iconLock" style="display:none;">
-                                    <path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2zm3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/>
-                                </svg>
-                            </label>
-                        </div>
+                <!-- AVISO AÑO PROVISIONAL (2028) -->
+                <div id="provisional-alert" class="provisional-pill is-hidden" role="status">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+                    </svg>
+                    <span>Provisional: turnos 'O' sueltos sin fijar</span>
+                </div>
+            </header>
+
+            <!-- ================= TARJETA DE CALENDARIO ================= -->
+            <main id="calendar-container" class="calendar-card">
+
+                <!-- VISTA MES (swipe 4 direcciones con Hammer.js) -->
+                <section id="month-view" aria-label="Calendario mensual">
+                    <div class="weekdays-grid" aria-hidden="true">
+                        <div>L</div>
+                        <div>M</div>
+                        <div>X</div>
+                        <div>J</div>
+                        <div>V</div>
+                        <div>S</div>
+                        <div class="weekday-sun">D</div>
+                    </div>
+                    <div id="calendar-grid" class="days-grid">
+                        <!-- Se llena con JS -->
+                    </div>
+                </section>
+
+                <!-- VISTA COMPARAR (A-F mes completo con scroll horizontal) -->
+                <section id="compare-view" class="compare-view is-hidden" aria-label="Comparativa de todos los turnos">
+                    <div id="compare-day-summary" class="compare-day-summary">
+                        Toca cualquier día para resaltar la jornada de los 6 turnos
+                    </div>
+                    <div id="compare-scroll" class="compare-scroll">
+                        <!-- Tabla generada dinámicamente con JS -->
+                    </div>
+                </section>
+
+                <!-- LEYENDA COMPACTA -->
+                <div class="legend-bar" aria-label="Leyenda de colores">
+                    <span class="legend-item"><i class="legend-chip shift-type-1">M</i>Mañana</span>
+                    <span class="legend-item"><i class="legend-chip shift-type-2">T</i>Tarde</span>
+                    <span class="legend-item"><i class="legend-chip shift-type-3">N</i>Noche</span>
+                    <span class="legend-item"><i class="legend-chip shift-type-4">O</i>Ceros</span>
+                    <span class="legend-item"><i class="legend-chip legend-rest">D</i>Descanso</span>
+                    <span class="legend-item"><i class="legend-holiday-dot"></i>Festivo</span>
+                </div>
+            </main>
+
+            <!-- ================= PIE / CONFIGURACIÓN PERSONAL ================= -->
+            <footer class="settings-card">
+                <div class="settings-row">
+                    <div class="settings-group">
+                        <label for="turnoDef" class="settings-label">Mi Turno</label>
+                        <select id="turnoDef" class="settings-select" aria-label="Mi turno por defecto">
+                            <option value="0">Turno A</option>
+                            <option value="1">Turno B</option>
+                            <option value="2">Turno C</option>
+                            <option value="3">Turno D</option>
+                            <option value="4">Turno E</option>
+                            <option value="5">Turno F</option>
+                        </select>
                     </div>
 
-                    <div id="about" class="text-center mt-4 pt-3 border-top text-muted" style="font-size: 0.75rem;">
-                        <p class="mb-0">&copy; Francisco Quintana.</p>
+                    <div id="lockWrap" class="lock-wrap">
+                        <input type="checkbox" class="sr-only-input" id="lockToggle" autocomplete="off">
+                        <label class="lock-btn" for="lockToggle" title="Bloquear cambio de turno">
+                            <svg id="iconUnlock" width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M11 1a2 2 0 0 0-2 2v4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h5V3a3 3 0 0 1 6 0v4a.5.5 0 0 1-1 0V3a2 2 0 0 0-2-2z"/>
+                            </svg>
+                            <svg id="iconLock" class="is-hidden" width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2zm3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/>
+                            </svg>
+                            <span id="lockLabel">Libre</span>
+                        </label>
                     </div>
-                </footer>
+                </div>
 
-            </div>
+                <div class="settings-footer-meta">
+                    <span>&copy; Francisco Quintana</span>
+                    <span class="desktop-hint">Teclado: &larr;/&rarr; mes · &uarr;/&darr; turno · H hoy · C comparar</span>
+                </div>
+            </footer>
+
         </div>
     </div>
 </body>

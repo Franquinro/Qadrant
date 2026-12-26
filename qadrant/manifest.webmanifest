@@ -1,0 +1,26 @@
+{
+  "name": "Qadrant — Cuadrante Generación Canarias",
+  "short_name": "Qadrant",
+  "description": "Cuadrante de turnos Generación Canarias (2007-2028) con vista mensual y comparador A-F, listo para usar sin conexión.",
+  "lang": "es",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#443C4D",
+  "theme_color": "#443C4D",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

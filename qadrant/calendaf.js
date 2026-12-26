@@ -8,9 +8,16 @@ var thisYear;
 var selectedDate = new Date();
 
 // NUEVAS VARIABLES DE ESTADO
-var turnoVisual = 0;   // El que se está viendo en el calendario (cambia con swipe)
-var turnoDefecto = 0;  // El que está guardado en el footer/cookie (fijo)
+var turnoVisual = 0;   // El que se está viendo en el calendario (cambia con swipe o selector)
+var turnoDefecto = 0;  // El que está guardado en localStorage/cookie (fijo)
 var isLocked = false;
+var isCompareMode = false;
+var selectedCompareDay = null;
+var letrasTurno = ["A", "B", "C", "D", "E", "F"];
+var letrasJornada = { 1: "M", 2: "T", 3: "N", 4: "O" };
+var nombresMesesCortos = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+var diasSemanaCortos = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+var inicialesDiaSemana = ["D", "L", "M", "X", "J", "V", "S"];
 
 // Configuración de años
 var primerAnio = 2007;
@@ -641,6 +648,13 @@ window.CanvasCalendar = {
                 var now = new Date();
                 thisMonth = now.getMonth() + 1;
                 thisYear = now.getFullYear();
+                if (thisYear > ultimoAnyo) {
+                        thisYear = ultimoAnyo;
+                        thisMonth = 12;
+                } else if (thisYear < primerAnio) {
+                        thisYear = primerAnio;
+                        thisMonth = 1;
+                }
                 selectedDate = new Date(thisYear, thisMonth - 1, 1);
 
                 // Rellenar años
@@ -655,113 +669,277 @@ window.CanvasCalendar = {
                         }
                 }
 
-                // Hammer.js
-                var myElement = document.getElementById('calendar-container');
-                var mc = new Hammer(myElement);
-                mc.get('swipe').set({ direction: Hammer.DIRECTION_ALL });
+                // Tema claro / oscuro
+                initTheme();
 
-                mc.on("swipeleft swiperight swipeup swipedown", function (ev) {
-                        if (isLocked && (ev.type == "swipeup" || ev.type == "swipedown")) return;
+                // Hammer.js en 4 direcciones sobre la vista mensual (sin bloquear scroll de Comparar)
+                var monthView = document.getElementById('month-view') || document.getElementById('calendar-container');
+                if (monthView && typeof Hammer !== 'undefined') {
+                        var mc = new Hammer(monthView);
+                        mc.get('swipe').set({ direction: Hammer.DIRECTION_ALL });
 
-                        if (ev.type == "swipeleft") mesMas();
-                        if (ev.type == "swiperight") mesMenos();
-                        if (ev.type == "swipedown") turnoMenos(); // Solo cambia visual
-                        if (ev.type == "swipeup") turnoMas();     // Solo cambia visual
-                });
+                        mc.on("swipeleft swiperight swipeup swipedown", function (ev) {
+                                if (isCompareMode) return;
+                                if (isLocked && (ev.type == "swipeup" || ev.type == "swipedown")) {
+                                        animarBloqueo();
+                                        return;
+                                }
+
+                                if (ev.type == "swipeleft") mesMas();
+                                if (ev.type == "swiperight") mesMenos();
+                                if (ev.type == "swipedown") turnoMenos();
+                                if (ev.type == "swipeup") turnoMas();
+                        });
+                }
 
                 // Listeners Mes/Año
-                document.getElementById('monthSelect').addEventListener('change', function () {
-                        thisMonth = parseInt(this.value);
-                        selectedDate = new Date(thisYear, thisMonth - 1, 1);
-                        CanvasCalendar.refreshCalendar();
-                });
+                var monthSelect = document.getElementById('monthSelect');
+                if (monthSelect) {
+                        monthSelect.addEventListener('change', function () {
+                                thisMonth = parseInt(this.value, 10);
+                                selectedDate = new Date(thisYear, thisMonth - 1, 1);
+                                selectedCompareDay = null;
+                                CanvasCalendar.refreshCalendar();
+                        });
+                }
 
-                document.getElementById('yearSelect').addEventListener('change', function () {
-                        thisYear = parseInt(this.value);
-                        selectedDate = new Date(thisYear, thisMonth - 1, 1);
-                        CanvasCalendar.refreshCalendar();
-                });
+                if (yearSelect) {
+                        yearSelect.addEventListener('change', function () {
+                                thisYear = parseInt(this.value, 10);
+                                selectedDate = new Date(thisYear, thisMonth - 1, 1);
+                                selectedCompareDay = null;
+                                CanvasCalendar.refreshCalendar();
+                        });
+                }
 
                 // Listener Turno (Footer) - ESTE ES EL MASTER
                 var elTurno = document.getElementById('turnoDef');
-                elTurno.addEventListener('change', function () {
-                        turnoDefecto = parseInt(this.value); // Actualizamos el defecto
-                        turnoVisual = turnoDefecto;          // Sincronizamos la vista
-                        setCookie('turnoDef', turnoDefecto.toString(), 365);
-                        CanvasCalendar.refreshCalendar();
-                });
+                if (elTurno) {
+                        elTurno.addEventListener('change', function () {
+                                turnoDefecto = parseInt(this.value, 10);
+                                turnoVisual = turnoDefecto;
+                                savePref('qadrant_turnoDef', 'turnoDef', turnoDefecto.toString());
+                                CanvasCalendar.refreshCalendar();
+                        });
+                }
+
+                // Selector rápido A-F en cabecera
+                var shiftSwitcher = document.getElementById('shiftSwitcher');
+                if (shiftSwitcher) {
+                        var pills = shiftSwitcher.querySelectorAll('.shift-pill');
+                        for (var p = 0; p < pills.length; p++) {
+                                pills[p].addEventListener('click', function () {
+                                        var targetTurno = parseInt(this.getAttribute('data-turno'), 10);
+                                        if (isNaN(targetTurno) || targetTurno < 0 || targetTurno > 5) return;
+                                        if (isLocked && targetTurno !== turnoDefecto) {
+                                                animarBloqueo();
+                                                return;
+                                        }
+                                        turnoVisual = targetTurno;
+                                        CanvasCalendar.refreshCalendar();
+                                });
+                        }
+                }
+
+                // Botón volver a mi turno desde aviso temporal
+                var btnReturnMyShift = document.getElementById('btnReturnMyShift');
+                if (btnReturnMyShift) {
+                        btnReturnMyShift.addEventListener('click', function () {
+                                turnoVisual = turnoDefecto;
+                                CanvasCalendar.refreshCalendar();
+                        });
+                }
+
+                // Botones de barra superior: Hoy, Comparar, Tema
+                var btnToday = document.getElementById('btnToday');
+                if (btnToday) {
+                        btnToday.addEventListener('click', function () {
+                                irAHoy();
+                        });
+                }
+
+                var btnCompare = document.getElementById('btnCompare');
+                if (btnCompare) {
+                        btnCompare.addEventListener('click', function () {
+                                toggleCompare();
+                        });
+                }
+
+                var btnTheme = document.getElementById('btnTheme');
+                if (btnTheme) {
+                        btnTheme.addEventListener('click', function () {
+                                toggleTheme();
+                        });
+                }
 
                 // Listener Candado
                 var lockToggle = document.getElementById('lockToggle');
-                lockToggle.addEventListener('change', function () {
-                        toggleLock(this.checked);
+                if (lockToggle) {
+                        lockToggle.addEventListener('change', function () {
+                                toggleLock(this.checked);
+                        });
+                }
+
+                // Atajos de teclado en escritorio
+                document.addEventListener('keydown', function (ev) {
+                        var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : "";
+                        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+                        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+                        if (ev.key === "ArrowLeft") {
+                                ev.preventDefault();
+                                mesMenos();
+                        } else if (ev.key === "ArrowRight") {
+                                ev.preventDefault();
+                                mesMas();
+                        } else if (ev.key === "ArrowUp" && !isCompareMode) {
+                                ev.preventDefault();
+                                turnoMas();
+                        } else if (ev.key === "ArrowDown" && !isCompareMode) {
+                                ev.preventDefault();
+                                turnoMenos();
+                        } else if (ev.key === "h" || ev.key === "H") {
+                                ev.preventDefault();
+                                irAHoy();
+                        } else if (ev.key === "c" || ev.key === "C") {
+                                ev.preventDefault();
+                                toggleCompare();
+                        }
                 });
 
-                // Carga inicial
-                checkCookie(); // Carga turnoDefecto
-                turnoVisual = turnoDefecto; // Al iniciar, vemos el defecto
+                // Carga inicial (localStorage con migración automática desde cookies)
+                checkCookie();
+                turnoVisual = turnoDefecto;
+                checkLockCookie();
 
-                checkLockCookie(); // Carga bloqueo
-
-                elTurno.value = turnoDefecto.toString();
+                if (elTurno) elTurno.value = turnoDefecto.toString();
 
                 this.refreshCalendar();
+
+                // Registrar Service Worker para modo PWA offline
+                if (typeof navigator !== 'undefined' && navigator.serviceWorker && window.location && window.location.protocol !== 'file:') {
+                        navigator.serviceWorker.register('./sw.js').catch(function () { });
+                }
         },
 
         refreshCalendar: function () {
                 var textoTurno = ["Turno A", "Turno B", "Turno C", "Turno D", "Turno E", "Turno F"];
 
                 // Actualizar selects cabecera
-                document.getElementById('monthSelect').value = thisMonth;
-                document.getElementById('yearSelect').value = thisYear;
+                var monthSelect = document.getElementById('monthSelect');
+                var yearSelect = document.getElementById('yearSelect');
+                if (monthSelect) monthSelect.value = thisMonth;
+                if (yearSelect) yearSelect.value = thisYear;
 
-                // Actualizar Turno Visual (HEADER - GRANDE)
-                var displayDiv = document.getElementById("turno-display");
-                //var statusDiv = document.getElementById("turno-status"); // Nuevo div creado en HTML
+                // Título principal (año definitivo = ultimoAnyo - 1)
+                var tituloEl = document.getElementById("titulo");
+                if (tituloEl) tituloEl.innerText = "Qadrant " + (ultimoAnyo - 1);
 
-                displayDiv.innerText = textoTurno[turnoVisual];
-                document.getElementById("titulo").innerText = "Qadrant " + (ultimoAnyo - 1);
-
+                // Aviso provisional (2028)
                 var provisionalAlert = document.getElementById("provisional-alert");
                 if (provisionalAlert) {
                         if (thisYear === ultimoAnyo) {
-                                provisionalAlert.classList.remove("d-none");
+                                provisionalAlert.classList.remove("is-hidden");
                         } else {
-                                provisionalAlert.classList.add("d-none");
+                                provisionalAlert.classList.add("is-hidden");
                         }
                 }
 
-                // Lógica visual de "Turno Ajeno"
-                if (turnoVisual !== turnoDefecto) {
-                        // Si estoy viendo otro turno
-                        displayDiv.classList.remove('text-danger');
-                        displayDiv.classList.add('text-warning'); // Color naranja/amarillo oscuro
+                // Actualizar cabecera de turno y píldoras A-F
+                var displayDiv = document.getElementById("turno-display");
+                var tempBanner = document.getElementById("tempShiftBanner");
+                var tempText = document.getElementById("tempShiftText");
+                var btnReturn = document.getElementById("btnReturnMyShift");
 
-                        // Aviso debajo
-                        // statusDiv.innerHTML = '<span class="badge bg-warning text-dark">Vista Temporal</span>';
-                } else {
-                        // Si es mi turno
-                        displayDiv.classList.remove('text-warning');
-                        displayDiv.classList.add('text-danger');
-
-                        // Limpiar aviso
-                        // statusDiv.innerHTML = '';
+                if (displayDiv) {
+                        displayDiv.innerText = textoTurno[turnoVisual];
+                        if (turnoVisual !== turnoDefecto) {
+                                displayDiv.classList.add('is-other-shift');
+                        } else {
+                                displayDiv.classList.remove('is-other-shift');
+                        }
                 }
 
-                // Actualizar Turno Defecto (FOOTER PEQUEÑO)
-                document.getElementById("turnoDef").value = turnoDefecto;
+                if (tempBanner) {
+                        if (turnoVisual !== turnoDefecto && !isCompareMode) {
+                                tempBanner.classList.remove('is-hidden');
+                                if (tempText) tempText.innerText = "Vista temporal";
+                                if (btnReturn) btnReturn.innerText = "Mi turno (" + letrasTurno[turnoDefecto] + ")";
+                        } else {
+                                tempBanner.classList.add('is-hidden');
+                        }
+                }
 
-                this.drawCalendarDOM();
+                var shiftSwitcher = document.getElementById('shiftSwitcher');
+                if (shiftSwitcher) {
+                        var pills = shiftSwitcher.querySelectorAll('.shift-pill');
+                        for (var p = 0; p < pills.length; p++) {
+                                var pTurno = parseInt(pills[p].getAttribute('data-turno'), 10);
+                                var isAct = (pTurno === turnoVisual);
+                                var isDef = (pTurno === turnoDefecto);
+                                if (isAct) pills[p].classList.add('is-active');
+                                else pills[p].classList.remove('is-active');
+                                if (isDef) pills[p].classList.add('is-default');
+                                else pills[p].classList.remove('is-default');
+                                pills[p].setAttribute('aria-selected', isAct ? 'true' : 'false');
+                        }
+                }
+
+                // Actualizar Turno Defecto (Footer)
+                var elTurno = document.getElementById("turnoDef");
+                if (elTurno) elTurno.value = turnoDefecto.toString();
+
+                // Alternar contenedores según modo activo
+                var monthView = document.getElementById('month-view');
+                var compareView = document.getElementById('compare-view');
+                var btnCompare = document.getElementById('btnCompare');
+                var btnCompareLabel = document.getElementById('btnCompareLabel');
+
+                if (isCompareMode) {
+                        document.body.classList.add('is-compare-mode');
+                        if (monthView) monthView.classList.add('is-hidden');
+                        if (compareView) compareView.classList.remove('is-hidden');
+                        if (btnCompare) {
+                                btnCompare.classList.add('is-active');
+                                btnCompare.setAttribute('aria-pressed', 'true');
+                        }
+                        if (btnCompareLabel) btnCompareLabel.innerText = "Mes";
+                        this.drawCompareDOM();
+                } else {
+                        document.body.classList.remove('is-compare-mode');
+                        if (monthView) monthView.classList.remove('is-hidden');
+                        if (compareView) compareView.classList.add('is-hidden');
+                        if (btnCompare) {
+                                btnCompare.classList.remove('is-active');
+                                btnCompare.setAttribute('aria-pressed', 'false');
+                        }
+                        if (btnCompareLabel) btnCompareLabel.innerText = "Comparar";
+                        this.drawCalendarDOM();
+                }
         },
 
         drawCalendarDOM: function () {
                 var grid = document.getElementById('calendar-grid');
+                if (!grid) return;
                 grid.classList.remove('fade-in');
                 void grid.offsetWidth;
                 grid.classList.add('fade-in');
                 grid.innerHTML = "";
 
-                var prevMonthLastDate = getLastDayOfMonth(thisMonth - 1, thisYear);
+                var prevMonth = thisMonth - 1;
+                var prevYear = thisYear;
+                if (prevMonth < 1) {
+                        prevMonth = 12;
+                        prevYear = thisYear - 1;
+                }
+                var nextMonth = thisMonth + 1;
+                var nextYear = thisYear;
+                if (nextMonth > 12) {
+                        nextMonth = 1;
+                        nextYear = thisYear + 1;
+                }
+
+                var prevMonthLastDate = getLastDayOfMonth(prevMonth, prevYear);
                 var thisMonthLastDate = getLastDayOfMonth(thisMonth, thisYear);
 
                 var firstDayObj = new Date(thisYear, thisMonth - 1, 1);
@@ -770,16 +948,24 @@ window.CanvasCalendar = {
 
                 var monthDay = 0;
                 var dateOffset = thisMonthFirstDay;
+                var today = new Date();
+                var todayD = today.getDate();
+                var todayM = today.getMonth() + 1;
+                var todayY = today.getFullYear();
 
                 for (var j = 0; j < 6; j++) {
                         for (var i = 0; i < 7; i++) {
                                 var cell = document.createElement('div');
                                 cell.className = 'day-cell';
                                 var dayNumber = 0;
+                                var cellMonth = thisMonth;
+                                var cellYear = thisYear;
                                 var isCurrentMonth = false;
 
                                 if (j === 0 && i < thisMonthFirstDay) {
                                         dayNumber = prevMonthLastDate - (dateOffset - i) + 1;
+                                        cellMonth = prevMonth;
+                                        cellYear = prevYear;
                                         cell.classList.add('other-month');
                                 } else if (monthDay < thisMonthLastDate) {
                                         monthDay++;
@@ -788,46 +974,155 @@ window.CanvasCalendar = {
                                 } else {
                                         monthDay++;
                                         dayNumber = monthDay - thisMonthLastDate;
+                                        cellMonth = nextMonth;
+                                        cellYear = nextYear;
                                         cell.classList.add('other-month');
                                 }
 
-                                // PINTAR COLORES: Usamos turnoVisual
-                                if (isCurrentMonth && (thisYear - primerAnio) >= 0 && cuadrante[thisYear - primerAnio]) {
-                                        try {
-                                                var turnoStr = cuadrante[(thisYear - primerAnio)][thisMonth - 1][(dayNumber - 1)];
-                                                if (turnoStr === undefined) turnoStr = "999999";
-                                                turnoStr = turnoStr.toString();
-
-                                                // Usamos turnoVisual aquí
-                                                var turnoInt = parseInt(turnoStr.substring(turnoVisual, turnoVisual + 1));
-
-                                                if (turnoInt >= 1 && turnoInt <= 4) {
-                                                        cell.classList.add('shift-type-' + turnoInt);
-                                                }
-                                        } catch (e) { }
+                                // Continuidad de turnos también en días de meses vecinos
+                                var shiftCode = getShiftCode(cellYear, cellMonth, dayNumber);
+                                var turnoInt = getShiftDigit(shiftCode, turnoVisual);
+                                if (turnoInt >= 1 && turnoInt <= 4) {
+                                        cell.classList.add('shift-type-' + turnoInt);
                                 }
 
-                                if (isCurrentMonth) {
-                                        var dateString = thisYear.toString() +
-                                                ((thisMonth < 10) ? "0" + thisMonth : thisMonth) +
-                                                ((dayNumber < 10) ? "0" + dayNumber : dayNumber);
-
-                                        if (i === 6 || festivos.includes(dateString)) {
-                                                cell.classList.add('is-holiday');
-                                        }
-
-                                        var today = new Date();
-                                        if (dayNumber === today.getDate() &&
-                                                thisMonth === (today.getMonth() + 1) &&
-                                                thisYear === today.getFullYear()) {
-                                                cell.classList.add('is-today');
-                                        }
+                                // Festivos (domingo o matriz festivos) también en días vecinos
+                                var dateString = formatYYYYMMDD(cellYear, cellMonth, dayNumber);
+                                if (i === 6 || festivos.indexOf(dateString) !== -1) {
+                                        cell.classList.add('is-holiday');
                                 }
 
-                                cell.innerText = dayNumber;
+                                if (isCurrentMonth && dayNumber === todayD && cellMonth === todayM && cellYear === todayY) {
+                                        cell.classList.add('is-today');
+                                }
+
+                                var numSpan = document.createElement('span');
+                                numSpan.className = 'day-num';
+                                numSpan.innerText = dayNumber;
+                                cell.appendChild(numSpan);
+
+                                if (letrasJornada[turnoInt]) {
+                                        var codeSpan = document.createElement('span');
+                                        codeSpan.className = 'shift-code';
+                                        codeSpan.innerText = letrasJornada[turnoInt];
+                                        cell.appendChild(codeSpan);
+                                }
+
                                 grid.appendChild(cell);
                         }
                 }
+        },
+
+        drawCompareDOM: function () {
+                var scrollWrap = document.getElementById('compare-scroll');
+                if (!scrollWrap) return;
+                scrollWrap.innerHTML = "";
+
+                var totalDays = getLastDayOfMonth(thisMonth, thisYear);
+                var today = new Date();
+                var isThisCurrentMonth = (today.getFullYear() === thisYear && (today.getMonth() + 1) === thisMonth);
+                var todayDay = isThisCurrentMonth ? today.getDate() : -1;
+
+                if (selectedCompareDay !== null && (selectedCompareDay < 1 || selectedCompareDay > totalDays)) {
+                        selectedCompareDay = null;
+                }
+
+                var table = document.createElement('table');
+                table.className = 'compare-table';
+
+                // Cabecera de días
+                var thead = document.createElement('thead');
+                var headRow = document.createElement('tr');
+
+                var cornerTh = document.createElement('th');
+                cornerTh.className = 'comp-sticky-col';
+                cornerTh.innerText = 'Turno';
+                headRow.appendChild(cornerTh);
+
+                var dayMeta = [];
+                for (var d = 1; d <= totalDays; d++) {
+                        var dow = new Date(thisYear, thisMonth - 1, d).getDay(); // 0=Dom..6=Sab
+                        var isHol = (dow === 0 || festivos.indexOf(formatYYYYMMDD(thisYear, thisMonth, d)) !== -1);
+                        var isTod = (d === todayDay);
+                        dayMeta.push({ day: d, dow: dow, isHol: isHol, isTod: isTod });
+
+                        var th = document.createElement('th');
+                        th.setAttribute('data-day', d.toString());
+                        if (isHol) th.classList.add('comp-col-holiday');
+                        if (isTod) th.classList.add('comp-col-today');
+                        if (selectedCompareDay === d) th.classList.add('comp-col-selected');
+
+                        var dowSpan = document.createElement('span');
+                        dowSpan.className = 'comp-dow';
+                        dowSpan.innerText = inicialesDiaSemana[dow];
+
+                        var domSpan = document.createElement('span');
+                        domSpan.className = 'comp-dom';
+                        domSpan.innerText = d;
+
+                        th.appendChild(dowSpan);
+                        th.appendChild(domSpan);
+                        th.addEventListener('click', (function (dayClicked) {
+                                return function () {
+                                        selectCompareDay(dayClicked);
+                                };
+                        })(d));
+
+                        headRow.appendChild(th);
+                }
+                thead.appendChild(headRow);
+                table.appendChild(thead);
+
+                // Filas A..F
+                var tbody = document.createElement('tbody');
+                for (var t = 0; t < 6; t++) {
+                        var tr = document.createElement('tr');
+                        if (t === turnoDefecto) tr.classList.add('is-default-row');
+
+                        var labelTd = document.createElement('td');
+                        labelTd.className = 'comp-sticky-col';
+                        labelTd.innerText = 'Turno ' + letrasTurno[t];
+                        tr.appendChild(labelTd);
+
+                        for (var di = 0; di < dayMeta.length; di++) {
+                                var dm = dayMeta[di];
+                                var td = document.createElement('td');
+                                td.className = 'comp-cell';
+                                td.setAttribute('data-day', dm.day.toString());
+                                if (dm.isTod) td.classList.add('comp-col-today');
+                                if (selectedCompareDay === dm.day) td.classList.add('comp-col-selected');
+
+                                var codeStr = getShiftCode(thisYear, thisMonth, dm.day);
+                                var digit = getShiftDigit(codeStr, t);
+
+                                var badge = document.createElement('span');
+                                badge.className = 'comp-badge';
+                                if (digit >= 1 && digit <= 4) {
+                                        badge.classList.add('shift-type-' + digit);
+                                        badge.innerText = letrasJornada[digit];
+                                } else {
+                                        badge.innerText = 'D';
+                                }
+
+                                td.appendChild(badge);
+                                td.addEventListener('click', (function (dayClicked) {
+                                        return function () {
+                                                selectCompareDay(dayClicked);
+                                        };
+                                })(dm.day));
+                                tr.appendChild(td);
+                        }
+                        tbody.appendChild(tr);
+                }
+
+                table.appendChild(tbody);
+                scrollWrap.appendChild(table);
+
+                updateCompareSummary();
+
+                // Centrar scroll horizontal en el día seleccionado o en Hoy
+                var focusDay = selectedCompareDay || (isThisCurrentMonth ? todayDay : 1);
+                scrollCompareToDay(focusDay);
         }
 };
 
@@ -839,37 +1134,228 @@ window.mesMas = function () {
         selectedDate.setMonth(selectedDate.getMonth() + 1);
         thisMonth = selectedDate.getMonth() + 1;
         thisYear = selectedDate.getFullYear();
+        selectedCompareDay = null;
         CanvasCalendar.refreshCalendar();
-}
+};
 
 window.mesMenos = function () {
         if (selectedDate.getMonth() == 0 && selectedDate.getFullYear() == primerAnio) return;
         selectedDate.setMonth(selectedDate.getMonth() - 1);
         thisMonth = selectedDate.getMonth() + 1;
         thisYear = selectedDate.getFullYear();
+        selectedCompareDay = null;
         CanvasCalendar.refreshCalendar();
-}
+};
 
 // Deslizar hacia ARRIBA: Siguiente turno visual
 window.turnoMas = function () {
-        if (isLocked) return;
+        if (isLocked) {
+                animarBloqueo();
+                return;
+        }
         turnoVisual++;
         if (turnoVisual == 6) turnoVisual = 0;
         CanvasCalendar.refreshCalendar();
-}
+};
 
 // Deslizar hacia ABAJO: Anterior turno visual
 window.turnoMenos = function () {
-        if (isLocked) return;
+        if (isLocked) {
+                animarBloqueo();
+                return;
+        }
         turnoVisual--;
         if (turnoVisual < 0) turnoVisual = 5;
         CanvasCalendar.refreshCalendar();
-}
+};
 
-// --- UTILIDADES ---
+window.irAHoy = function () {
+        var now = new Date();
+        thisYear = now.getFullYear();
+        thisMonth = now.getMonth() + 1;
+        if (thisYear > ultimoAnyo) {
+                thisYear = ultimoAnyo;
+                thisMonth = 12;
+        } else if (thisYear < primerAnio) {
+                thisYear = primerAnio;
+                thisMonth = 1;
+        }
+        selectedDate = new Date(thisYear, thisMonth - 1, 1);
+        turnoVisual = turnoDefecto;
+        selectedCompareDay = isCompareMode ? now.getDate() : null;
+        CanvasCalendar.refreshCalendar();
+};
+
+window.toggleCompare = function () {
+        isCompareMode = !isCompareMode;
+        if (!isCompareMode) {
+                selectedCompareDay = null;
+        }
+        CanvasCalendar.refreshCalendar();
+};
+
+window.toggleTheme = function () {
+        var current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        var next = current === 'dark' ? 'light' : 'dark';
+        applyTheme(next, true);
+};
+
+// --- UTILIDADES DE FECHA, COMPARAR Y TEMA ---
 
 function getLastDayOfMonth(month, year) {
         return new Date(year, month, 0).getDate();
+}
+
+function formatYYYYMMDD(year, month1Based, day1Based) {
+        return year.toString() +
+                (month1Based < 10 ? "0" + month1Based : "" + month1Based) +
+                (day1Based < 10 ? "0" + day1Based : "" + day1Based);
+}
+
+function getShiftCode(year, month1Based, day1Based) {
+        var yearIdx = year - primerAnio;
+        if (yearIdx < 0 || yearIdx >= cuadrante.length) return null;
+        var yearArr = cuadrante[yearIdx];
+        if (!yearArr) return null;
+        var monthArr = yearArr[month1Based - 1];
+        if (!monthArr) return null;
+        var val = monthArr[day1Based - 1];
+        if (val === undefined || val === null) return null;
+        return val.toString();
+}
+
+function getShiftDigit(shiftCode, turnoIdx) {
+        if (!shiftCode) return 9;
+        var digit = parseInt(shiftCode.substring(turnoIdx, turnoIdx + 1), 10);
+        return isNaN(digit) ? 9 : digit;
+}
+
+function selectCompareDay(dayNum) {
+        selectedCompareDay = (selectedCompareDay === dayNum) ? null : dayNum;
+        var scrollWrap = document.getElementById('compare-scroll');
+        if (scrollWrap) {
+                var prevCells = scrollWrap.querySelectorAll('.comp-col-selected');
+                for (var k = 0; k < prevCells.length; k++) {
+                        prevCells[k].classList.remove('comp-col-selected');
+                }
+                if (selectedCompareDay !== null) {
+                        var nextCells = scrollWrap.querySelectorAll('[data-day="' + selectedCompareDay + '"]');
+                        for (var n = 0; n < nextCells.length; n++) {
+                                nextCells[n].classList.add('comp-col-selected');
+                        }
+                }
+        }
+        updateCompareSummary();
+}
+
+function updateCompareSummary() {
+        var summaryEl = document.getElementById('compare-day-summary');
+        if (!summaryEl) return;
+
+        if (selectedCompareDay === null) {
+                summaryEl.innerHTML = 'Toca cualquier día para resaltar la jornada de los 6 turnos';
+                return;
+        }
+
+        var d = selectedCompareDay;
+        var dow = new Date(thisYear, thisMonth - 1, d).getDay();
+        var isHol = (dow === 0 || festivos.indexOf(formatYYYYMMDD(thisYear, thisMonth, d)) !== -1);
+        var codeStr = getShiftCode(thisYear, thisMonth, d);
+
+        summaryEl.innerHTML = "";
+
+        var dateLabel = document.createElement('span');
+        dateLabel.className = 'summary-date-label';
+        dateLabel.innerText = diasSemanaCortos[dow] + ' ' + d + ' ' + nombresMesesCortos[thisMonth - 1] + ' ' + thisYear + (isHol ? ' · Festivo' : '');
+        summaryEl.appendChild(dateLabel);
+
+        var pillsWrap = document.createElement('span');
+        pillsWrap.className = 'summary-pills';
+        for (var t = 0; t < 6; t++) {
+                var digit = getShiftDigit(codeStr, t);
+                var chip = document.createElement('span');
+                chip.className = 'summary-chip';
+
+                var turnoTxt = document.createElement('span');
+                turnoTxt.innerText = letrasTurno[t] + ':';
+                chip.appendChild(turnoTxt);
+
+                var mini = document.createElement('span');
+                mini.className = 'mini-badge';
+                if (digit >= 1 && digit <= 4) {
+                        mini.classList.add('shift-type-' + digit);
+                        mini.innerText = letrasJornada[digit];
+                } else {
+                        mini.classList.add('legend-rest');
+                        mini.innerText = 'D';
+                }
+                chip.appendChild(mini);
+                pillsWrap.appendChild(chip);
+        }
+        summaryEl.appendChild(pillsWrap);
+}
+
+function scrollCompareToDay(dayNum) {
+        var scrollWrap = document.getElementById('compare-scroll');
+        if (!scrollWrap) return;
+        if (dayNum <= 1) {
+                scrollWrap.scrollLeft = 0;
+                return;
+        }
+        var colW = 36;
+        var stickyW = 62;
+        var availW = Math.max(0, (scrollWrap.clientWidth || 320) - stickyW);
+        var target = (dayNum - 1) * colW - (availW / 2) + (colW / 2);
+        scrollWrap.scrollLeft = Math.max(0, target);
+}
+
+function initTheme() {
+        var saved = readStorage('qadrant_theme');
+        var prefersDark = (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var theme = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+        applyTheme(theme, false);
+
+        if (typeof window !== 'undefined' && window.matchMedia) {
+                var mq = window.matchMedia('(prefers-color-scheme: dark)');
+                if (mq && mq.addEventListener) {
+                        mq.addEventListener('change', function (ev) {
+                                if (!readStorage('qadrant_theme')) {
+                                        applyTheme(ev.matches ? 'dark' : 'light', false);
+                                }
+                        });
+                }
+        }
+}
+
+function applyTheme(theme, persist) {
+        if (document.documentElement) {
+                document.documentElement.setAttribute('data-theme', theme);
+        }
+        var meta = document.getElementById('metaThemeColor');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#16141a' : '#f3f4f7');
+
+        var iconDark = document.getElementById('iconThemeDark');
+        var iconLight = document.getElementById('iconThemeLight');
+        if (iconDark && iconLight) {
+                if (theme === 'dark') {
+                        iconDark.classList.add('is-hidden');
+                        iconLight.classList.remove('is-hidden');
+                } else {
+                        iconDark.classList.remove('is-hidden');
+                        iconLight.classList.add('is-hidden');
+                }
+        }
+        if (persist) {
+                writeStorage('qadrant_theme', theme);
+        }
+}
+
+function animarBloqueo() {
+        var lockWrap = document.getElementById('lockWrap');
+        if (!lockWrap) return;
+        lockWrap.classList.remove('shake-lock');
+        void lockWrap.offsetWidth;
+        lockWrap.classList.add('shake-lock');
 }
 
 function toggleLock(locked) {
@@ -877,35 +1363,65 @@ function toggleLock(locked) {
         var turnoSelect = document.getElementById('turnoDef');
         var iconUnlock = document.getElementById('iconUnlock');
         var iconLock = document.getElementById('iconLock');
+        var lockLabel = document.getElementById('lockLabel');
 
         if (isLocked) {
-                // AL BLOQUEAR: Forzamos la vista al turno por defecto
                 turnoVisual = turnoDefecto;
-                CanvasCalendar.refreshCalendar(); // Refrescamos para asegurar que se ve el defecto
-
-                turnoSelect.disabled = true;
+                if (turnoSelect) turnoSelect.disabled = true;
                 document.body.classList.add('locked-mode');
-                if (iconUnlock) iconUnlock.style.display = 'none';
-                if (iconLock) iconLock.style.display = 'inline';
+                if (iconUnlock) iconUnlock.classList.add('is-hidden');
+                if (iconLock) iconLock.classList.remove('is-hidden');
+                if (lockLabel) lockLabel.innerText = 'Bloqueado';
+                CanvasCalendar.refreshCalendar();
         } else {
-                turnoSelect.disabled = false;
+                if (turnoSelect) turnoSelect.disabled = false;
                 document.body.classList.remove('locked-mode');
-                if (iconUnlock) iconUnlock.style.display = 'inline';
-                if (iconLock) iconLock.style.display = 'none';
+                if (iconUnlock) iconUnlock.classList.remove('is-hidden');
+                if (iconLock) iconLock.classList.add('is-hidden');
+                if (lockLabel) lockLabel.innerText = 'Libre';
         }
-        setCookie("isLocked", isLocked.toString(), 365);
+        savePref('qadrant_isLocked', 'isLocked', isLocked.toString());
 }
 
 function checkLockCookie() {
-        var lockedCookie = getCookie("isLocked");
+        var lockedVal = readPref('qadrant_isLocked', 'isLocked');
         var lockToggle = document.getElementById('lockToggle');
-        if (lockedCookie === "true") {
+        if (lockedVal === "true") {
                 if (lockToggle) lockToggle.checked = true;
                 toggleLock(true);
         } else {
                 if (lockToggle) lockToggle.checked = false;
                 toggleLock(false);
         }
+}
+
+function writeStorage(key, value) {
+        try {
+                if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
+        } catch (e) { }
+}
+
+function readStorage(key) {
+        try {
+                if (typeof localStorage !== 'undefined') return localStorage.getItem(key) || "";
+        } catch (e) { }
+        return "";
+}
+
+function savePref(storageKey, cookieName, value) {
+        writeStorage(storageKey, value);
+        setCookie(cookieName, value, 365);
+}
+
+function readPref(storageKey, cookieName) {
+        var stored = readStorage(storageKey);
+        if (stored !== "") return stored;
+        var fromCookie = getCookie(cookieName);
+        if (fromCookie !== "") {
+                writeStorage(storageKey, fromCookie);
+                return fromCookie;
+        }
+        return "";
 }
 
 function setCookie(cname, cvalue, exdays) {
@@ -926,10 +1442,13 @@ function getCookie(cname) {
 }
 
 function checkCookie() {
-        var user = getCookie("turnoDef");
-        if (user != "") {
-                turnoDefecto = parseInt(user); // Cargar en defecto
-        } else {
-                setCookie("turnoDef", turnoDefecto.toString(), 365);
+        var user = readPref('qadrant_turnoDef', 'turnoDef');
+        if (user !== "") {
+                var parsed = parseInt(user, 10);
+                if (!isNaN(parsed) && parsed >= 0 && parsed <= 5) {
+                        turnoDefecto = parsed;
+                        return;
+                }
         }
+        savePref('qadrant_turnoDef', 'turnoDef', turnoDefecto.toString());
 }
